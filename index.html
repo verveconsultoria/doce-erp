@@ -293,6 +293,7 @@ code{background:var(--cinza-light);padding:1px 5px;border-radius:3px;font-family
     <button class="nav-tab" onclick="showPage('empresas',this)">Empresas</button>
     <button class="nav-tab" onclick="showPage('clientes',this)">Clientes <span id="pend-badge"></span></button>
     <button class="nav-tab" id="tab-disparos" onclick="showPage('disparos',this)">📤 Disparos <span id="disparos-badge"></span></button>
+    <button class="nav-tab" id="tab-campanhas" onclick="showPage('campanhas',this)">📣 Campanhas</button>
     <button class="nav-tab" onclick="showPage('mensagens',this)">Mensagens</button>
     <button class="nav-tab" onclick="showPage('relatorios',this)">📊 Relatórios</button>
     <button class="nav-tab" onclick="showPage('config',this)">⚙ Config</button>
@@ -363,6 +364,7 @@ code{background:var(--cinza-light);padding:1px 5px;border-radius:3px;font-family
         <option>Novo lead</option><option>Contato feito</option>
         <option>Proposta enviada</option><option>Cliente ativo</option><option>Inativo</option>
       </select>
+      <select id="cl-lista" onchange="renderClientes()" style="max-width:190px"><option value="">Todas as listas</option></select>
     </div>
     <div id="cl-count" style="font-size:12px;color:var(--text-muted);margin-bottom:10px"></div>
     <div id="client-list"></div>
@@ -454,6 +456,24 @@ code{background:var(--cinza-light);padding:1px 5px;border-radius:3px;font-family
     </div>
     <div id="disp-summary" style="margin-bottom:14px"></div>
     <div id="disp-list"></div>
+  </div>
+
+  <!-- CAMPANHAS -->
+  <div id="page-campanhas" class="page">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px;flex-wrap:wrap">
+      <h2 style="font-size:22px">Campanhas</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px">Abrir no
+          <select id="wa-mode" onchange="setWaMode(this.value)" style="width:auto;font-size:12px">
+            <option value="web">WhatsApp Web</option>
+            <option value="desktop">App WhatsApp Desktop</option>
+            <option value="wa">Celular (wa.me)</option>
+          </select>
+        </label>
+        <button class="btn-primary btn-sm" onclick="openModal('campanha')">+ Nova campanha</button>
+      </div>
+    </div>
+    <div id="camp-content"></div>
   </div>
 
   <!-- AGENDA -->
@@ -687,6 +707,7 @@ const PREFS_DEFAULT=["Bolo personalizado","Docinhos","Torta","Cupcake","Bem-casa
 const RELACOES=["Filho(a)","Cônjuge","Namorado(a)","Mãe","Pai","Irmão/Irmã","Amigo(a)","Outro"];
 const OCASIOES=["Aniversário","Casamento","Namoro","Formatura","Festinha","Dia das Mães","Dia dos Pais","Outro"];
 const AVATAR_COLORS=["#7F77DD","#1D9E75","#D4537E","#378ADD","#BA7517","#D85A30","#b5536a","#3a7d5a"];
+const WA_ICON=`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>`;
 const DEFAULT_TEMPLATES=[
   {id:"t1",titulo:"Aniversário do cliente",mensagem:"Olá [Nome]! 🎂 Seu aniversário está chegando! Que tal um bolo personalizado feito com muito carinho? Me chama! 🍰"},
   {id:"t2",titulo:"Data especial",mensagem:"Oi [Nome]! 💕 Uma data especial está chegando! Podemos criar algo delicioso para celebrar?"},
@@ -701,6 +722,7 @@ const DEFAULT_TEMPLATES=[
 let db=null,auth=null,currentUser=null,appConfig={};
 let allClients=[],allProdutos=[],allEmpresas=[],allTemplates=[],allCategorias=[],allPedidos=[],allInsumosDash=[],allAgenda=[],allSabores=[],allPending=[];
 let editingId=null,tempOcasioes=[],tempExposicoes=[],tempCliProds=[];
+let allCampanhas=[],campAtual=null,campFiltro="",campSoPend=true,campOverride=false,campErro="";
 const isFormMode=new URLSearchParams(location.search).get("form")==="1";
 
 /* ================================================================
@@ -710,6 +732,28 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function initials(n){return(n||"").split(" ").slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?"}
 function avatarColor(n){return AVATAR_COLORS[(n||"").charCodeAt(0)%AVATAR_COLORS.length]}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+/* ---- Telefone / WhatsApp / modelos ---- */
+function telDigits(t){let d=String(t||"").replace(/\D/g,"").replace(/^0+/,"");if((d.length===12||d.length===13)&&d.startsWith("55"))d=d.slice(2);return d}
+function telValido(t){const n=telDigits(t).length;return n===10||n===11}
+function formatTel(t){const d=telDigits(t);if(d.length===11)return`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return String(t||"").trim()}
+function getWaMode(){try{const m=localStorage.getItem("crm_wa_mode");if(m)return m;}catch(e){}return/Mobi|Android|iPhone/i.test(navigator.userAgent)?"wa":"web"}
+function setWaMode(m){try{localStorage.setItem("crm_wa_mode",m);}catch(e){}showToast("WhatsApp vai abrir no: "+({web:"WhatsApp Web",desktop:"app WhatsApp Desktop",wa:"celular (wa.me)"}[m]||m))}
+function waHref(tel,msg){const d=telDigits(tel);if(!telValido(d))return"";const n="55"+d,t=encodeURIComponent(msg||""),m=getWaMode();if(m==="desktop")return`whatsapp://send?phone=${n}&text=${t}`;if(m==="web")return`https://web.whatsapp.com/send?phone=${n}&text=${t}`;return`https://wa.me/${n}?text=${t}`}
+function openWA(tel,msg){const url=waHref(tel,msg);if(!url){showToast("Telefone inválido para WhatsApp.","err");return false}if(url.startsWith("whatsapp:"))location.href=url;else window.open(url,"doce_wa");return true}
+function firstName(n){return String(n||"").trim().split(/\s+/)[0]||""}
+function clientEmpresaNome(c){if(!c)return"";const e=c.empresaId?allEmpresas.find(x=>x.id===c.empresaId):null;return e?e.nome:(c.empresaNome||"")}
+function fillTemplate(msg,c,pessoa){return String(msg||"").replace(/\[Nome\]/g,c?firstName(c.nome):"").replace(/\[NomePessoa\]/g,pessoa||(c&&(c.ocasioes||[])[0]?.pessoa)||"alguém especial").replace(/\[Empresa\]/g,clientEmpresaNome(c)||"sua empresa").replace(/\[Confeitaria\]/g,appConfig.nome||"nossa confeitaria")}
+function hashStr(s){let h=0;s=String(s||"");for(let i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return Math.abs(h).toString(36)}
+function eventYear(dias){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+(dias||0));return d.getFullYear()}
+function keyAniv(dias){return"aniv_"+eventYear(dias)}
+function keyOcasiao(o,dias){return"oc_"+hashStr((o.ocasiao||"")+"|"+(o.pessoa||"")+"|"+(o.data||""))+"_"+eventYear(dias)}
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function todayStr(){return ymd(new Date())}
+function isoLocalDate(iso){const d=new Date(iso);return isNaN(d)?"":ymd(d)}
+function formatDateTimeBR(iso){const d=new Date(iso);if(isNaN(d))return"";return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+async function logMsg(clientId,modelo,origem){
+  try{await db.collection("clients").doc(clientId).update({msgLog:firebase.firestore.FieldValue.arrayUnion({d:new Date().toISOString(),t:modelo||"",c:origem||""})});}catch(e){console.warn("logMsg",e);}
+}
 function emojiOcasiao(o){return{"Aniversário":"🎂","Casamento":"💕","Namoro":"💑","Formatura":"🎓","Festinha":"🎈","Dia das Mães":"🌸","Dia dos Pais":"👔"}[o]||"✨"}
 function formatDate(s){if(!s)return"—";const p=s.split("-");return(p[2]||"")+"/"+(p[1]||"")}
 function formatCurrency(v){return"R$ "+parseFloat(v||0).toFixed(2).replace(".",",")}
@@ -853,6 +897,7 @@ function startListeners(){
   db.collection("clients").orderBy("criadoEm","desc").onSnapshot(snap=>{
     allClients=snap.docs.map(d=>({id:d.id,...d.data()}));
     renderClientes();renderDashboard();updatePendingUI();updateDisparosBadge();
+    if(document.getElementById("page-campanhas")?.classList.contains("active"))renderCampanhas();
   });
   db.collection("skus").orderBy("nomeComercial").onSnapshot(snap=>{
     allProdutos=snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -895,6 +940,11 @@ function startListeners(){
     allPending=snap.docs.map(d=>({id:d.id,...d.data()}));
     updatePendingUI();
   });
+  db.collection("campanhas").onSnapshot(snap=>{
+    campErro="";
+    allCampanhas=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.criadoEm||"").localeCompare(a.criadoEm||""));
+    if(document.getElementById("page-campanhas")?.classList.contains("active"))renderCampanhas();
+  },err=>{console.warn("campanhas",err);campErro=err.message;});
   db.collection("config").doc("main").onSnapshot(snap=>{
     if(snap.exists){appConfig={...snap.data()};applyConfig();}
   });
@@ -990,6 +1040,7 @@ function showPage(id,btn){
   if(btn)btn.classList.add("active");
   if(id==="config")applyConfig();
   if(id==="disparos")renderDisparos();
+  if(id==="campanhas"){const s=document.getElementById("wa-mode");if(s)s.value=getWaMode();renderCampanhas();}
   if(id==="pedidos")renderPedidos();
   if(id==="agenda")renderAgenda();
   if(id==="relatorios"){renderRelatorios();}
@@ -1361,8 +1412,8 @@ function renderDashboard(){
   const upcoming=[];
   allClients.forEach(c=>{
     const add=(tipo,dias,key)=>{if(dias!==null&&dias<=30)upcoming.push({id:c.id,nome:c.nome,tipo,dias,tel:c.telefone,pipeline:c.pipeline,key,sent:!!(c.msgStatus&&c.msgStatus[key])});};
-    if(c.aniversario)add("🎂 Aniversário",daysTill(c.aniversario),"aniv");
-    (c.ocasioes||[]).forEach((o,i)=>{if(o.data)add(`${emojiOcasiao(o.ocasiao)} ${o.ocasiao} — ${o.pessoa}`,daysTill(o.data),"oc"+i);});
+    if(c.aniversario){const d=daysTill(c.aniversario);add("🎂 Aniversário",d,keyAniv(d));}
+    (c.ocasioes||[]).forEach(o=>{if(o.data){const d=daysTill(o.data);add(`${emojiOcasiao(o.ocasiao)} ${o.ocasiao} — ${o.pessoa}`,d,keyOcasiao(o,d));}});
   });
   upcoming.sort((a,b)=>a.dias-b.dias||(a.nome||"").localeCompare(b.nome||"","pt-BR"));
   const ativos=allClients.filter(c=>c.pipeline==="Cliente ativo").length;
@@ -1378,7 +1429,7 @@ function renderDashboard(){
   const estoqueBaixo=allInsumosDash?.filter(i=>i.estoqueMinimo>0&&(i.estoqueAtual||0)<i.estoqueMinimo).length||0;
 
   m.innerHTML=`
-    <div class="metric-card" style="cursor:pointer" onclick="showPage('disparos',document.querySelector('.nav-tab:nth-child(6)'))">
+    <div class="metric-card" style="cursor:pointer" onclick="showPage('disparos',document.getElementById('tab-disparos'))">
       <div class="metric-label">🔥 Leads quentes</div>
       <div class="metric-value" style="color:var(--amarelo)">${upcoming.length}</div>
       <div style="font-size:10px;color:var(--text-muted);margin-top:2px">datas em 30 dias</div>
@@ -1396,8 +1447,8 @@ function renderDashboard(){
 
   // Meta card
   renderMetaCard(totalVendasMes, margemMes, prodVendidos);
-  // Exposicoes card
-  renderDashExposicoes();
+  // Exposicoes card (a função não existe nesta versão; as exposições já aparecem no card de vendas)
+  if(typeof renderDashExposicoes==="function")renderDashExposicoes();
 
   const ul=document.getElementById("upcoming-list");if(!ul)return;
   ul.innerHTML=upcoming.length===0?'<div class="empty">Nenhuma data nos próximos 30 dias</div>':
@@ -1418,7 +1469,7 @@ function renderDashboard(){
           </div>
           <div style="text-align:right;flex-shrink:0">
             <div style="font-size:13px;font-weight:500;color:${bc}">${lbl}</div>
-            ${u.tel?`<a href="https://wa.me/55${u.tel.replace(/\D/g,"")}" target="_blank" style="font-size:11px;color:#25d366;text-decoration:none">WhatsApp ↗</a>`:""}
+            ${telValido(u.tel)?`<a href="#" onclick="openWA('${telDigits(u.tel)}','');return false" style="font-size:11px;color:#25d366;text-decoration:none">WhatsApp ↗</a>`:""}
             <button onclick="verClientePainel('${u.id}')" style="margin-top:4px;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--cinza-border);background:transparent;cursor:pointer;color:var(--text-muted);display:block;width:100%;text-align:center">Ver cliente</button>
             <button onclick="criarEncomendaCliente('${u.id}')" style="margin-top:3px;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--rosa);background:var(--rosa-light);cursor:pointer;color:var(--rosa);display:block;width:100%;text-align:center">+ Encomenda</button>
           </div>
@@ -1470,10 +1521,13 @@ async function toggleMsgStatus(clienteId,key,btn){
 ================================================================ */
 function renderClientes(){
   updatePendingUI();
-  const q=v("cl-search"),st=v("cl-stage");
+  const ls=document.getElementById("cl-lista");
+  if(ls){const cur=ls.value;const todas=[...new Set(allClients.flatMap(c=>c.listas||[]))].sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true}));ls.innerHTML='<option value="">Todas as listas</option>'+todas.map(l=>`<option${l===cur?" selected":""}>${esc(l)}</option>`).join("");}
+  const q=v("cl-search"),st=v("cl-stage"),li=ls?ls.value:"";
+  const qd=q.replace(/\D/g,"");
   const f=allClients.filter(c=>{
-    const qm=!q||c.nome.toLowerCase().includes(q.toLowerCase())||c.telefone.includes(q)||(c.email||"").toLowerCase().includes(q.toLowerCase());
-    return qm&&(!st||c.pipeline===st);
+    const qm=!q||(c.nome||"").toLowerCase().includes(q.toLowerCase())||(c.telefone||"").includes(q)||(qd.length>=4&&telDigits(c.telefone).includes(qd))||(c.email||"").toLowerCase().includes(q.toLowerCase());
+    return qm&&(!st||c.pipeline===st)&&(!li||(c.listas||[]).includes(li));
   }).sort((a,b)=>(a.nome||"").localeCompare(b.nome||"","pt-BR"));
   const cnt=document.getElementById("cl-count");if(cnt)cnt.textContent=f.length+" cliente(s) encontrado(s)";
   const list=document.getElementById("client-list");if(!list)return;
@@ -1495,11 +1549,13 @@ function renderClientCard(c){
       <div class="avatar" style="background:${col}22;color:${col}">${initials(c.nome)}</div>
       <div style="flex:1;min-width:0">
         <div style="font-weight:500;font-size:14px">${esc(c.nome)}</div>
-        <div style="font-size:12px;color:var(--text-muted);margin-top:1px">${c.telefone?`<span style="margin-right:8px">${esc(c.telefone)}</span>`:""}${c.email?esc(c.email):""}</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:1px">${c.telefone?`<span style="margin-right:8px">${esc(formatTel(c.telefone))}</span>`:""}${c.email?esc(c.email):""}</div>
         <div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap">
           ${origemLabel?`<span class="tag">${c.origem==="indicacao"?"👤":c.origem==="exposicao"?"🏢":c.origem==="redes_sociais"?"📱":"🔍"} ${esc(origemLabel)}</span>`:""}
           ${ref?`<span class="tag" style="color:var(--verde)">↳ ${esc(ref.nome.split(" ")[0])}</span>`:""}
           ${emp?`<span class="tag" style="color:var(--azul)">↳ ${esc(emp.nome)}</span>`:""}
+          ${(c.listas||[]).map(l=>`<span class="tag">🏷 ${esc(l)}</span>`).join("")}
+          ${c.optOut?`<span class="tag" style="color:var(--rosa)">🚫 Não quer mensagens</span>`:""}
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
@@ -1592,18 +1648,16 @@ function renderMensagens(){
   if(info&&client){
     const parts=[];
     if(client.aniversario)parts.push(`🎂 ${formatDate(client.aniversario)}`);
-    (client.ocasioes||[]).forEach(o=>parts.push(`${emojiOcasiao(o.ocasiao)} ${o.pessoa}`));
-    if(client.telefone)parts.push(`<span style="color:#25d366">WhatsApp</span>`);
+    (client.ocasioes||[]).forEach(o=>parts.push(`${emojiOcasiao(o.ocasiao)} ${esc(o.pessoa)}`));
+    const emp=clientEmpresaNome(client);if(emp)parts.push(`🏢 ${esc(emp)}`);
+    if(client.telefone)parts.push(telValido(client.telefone)?`<span style="color:#25d366">WhatsApp</span>`:`<span style="color:var(--rosa)">Telefone inválido</span>`);
+    if(client.optOut)parts.push(`<span style="color:var(--rosa)">🚫 Não quer receber mensagens</span>`);
     info.innerHTML=parts.join(" · ");
   }else if(info)info.innerHTML="";
-  const fill=msg=>{
-    if(!client)return msg;
-    return msg.replace(/\[Nome\]/g,client.nome.split(" ")[0]).replace(/\[NomePessoa\]/g,(client.ocasioes||[])[0]?.pessoa||"alguém especial").replace(/\[Confeitaria\]/g,appConfig.nome||"nossa confeitaria");
-  };
   const list=document.getElementById("msg-list");if(!list)return;
+  const podeEnviar=client&&telValido(client.telefone)&&!client.optOut;
   list.innerHTML=allTemplates.map(t=>{
-    const msg=fill(t.mensagem);
-    const waHref=client&&client.telefone?"https://wa.me/55"+client.telefone.replace(/[^0-9]/g,"")+"?text="+encodeURIComponent(msg):"";
+    const msg=fillTemplate(t.mensagem,client);
     return`<div class="msg-card">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px">
       <span style="font-weight:500;font-size:14px">${esc(t.titulo)}</span>
@@ -1612,12 +1666,24 @@ function renderMensagens(){
         <button class="btn-sm btn-danger" onclick="deleteDoc('msgTemplates','${t.id}')">✕</button>
       </div>
     </div>
-    <div class="msg-preview" id="prev-${t.id}">${esc(msg)}</div>
+    <div class="msg-preview">${esc(msg)}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn-sm" onclick="navigator.clipboard.writeText(allTemplates.find(x=>x.id==='${t.id}')?.mensagem?.replace(/\[Nome\]/g,'${client?client.nome.split(' ')[0]:''}')?.replace(/\[NomePessoa\]/g,'${client?(client.ocasioes||[])[0]?.pessoa||'':''}')?.replace(/\[Confeitaria\]/g,'${appConfig.nome||''}') || '').then(()=>showToast('Copiado!'))">Copiar</button>
-      ${client&&client.telefone?`<a href="${waHref}" target="_blank" class="btn-sm btn-wa" style="text-decoration:none">Abrir no WhatsApp</a>`:""}
+      <button class="btn-sm" onclick="copyTemplateMsg('${t.id}')">Copiar</button>
+      ${podeEnviar?`<button class="btn-sm btn-wa" onclick="sendTemplateToClient('${t.id}')">Abrir no WhatsApp</button>`:""}
     </div>
   </div>`;}).join("");
+}
+function copyTemplateMsg(tId){
+  const t=allTemplates.find(x=>x.id===tId);if(!t)return;
+  const client=allClients.find(c=>c.id===document.getElementById("msg-client")?.value);
+  const txt=fillTemplate(t.mensagem,client);
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>showToast("Copiado!")).catch(()=>showToast("Não foi possível copiar.","err"));
+}
+function sendTemplateToClient(tId){
+  const t=allTemplates.find(x=>x.id===tId);
+  const client=allClients.find(c=>c.id===document.getElementById("msg-client")?.value);
+  if(!t||!client)return;
+  if(openWA(client.telefone,fillTemplate(t.mensagem,client)))logMsg(client.id,t.titulo,"Mensagens");
 }
 
 /* ================================================================
@@ -1629,14 +1695,16 @@ function openModal(type,id){
     if(type==="client"){const c=allClients.find(x=>x.id===id);if(c){tempOcasioes=JSON.parse(JSON.stringify(c.ocasioes||[]));tempCliProds=JSON.parse(JSON.stringify(c.produtos||[]));}}
     if(type==="empresa"){const e=allEmpresas.find(x=>x.id===id);if(e)tempExposicoes=JSON.parse(JSON.stringify(e.exposicoes||[]));}
   }
-  const titles={client:"Cliente",produto:"Produto",empresa:"Empresa",template:"Modelo de mensagem",categoria:"Categoria",sabor:"Sabor",exposicao:"Exposição",pedido:"Pedido"};
+  const titles={campanha:"Campanha",client:"Cliente",produto:"Produto",empresa:"Empresa",template:"Modelo de mensagem",categoria:"Categoria",sabor:"Sabor",exposicao:"Exposição",pedido:"Pedido"};
   document.getElementById("modal-title").textContent=(id?"Editar ":"Novo ")+titles[type];
   document.getElementById("modal-body").innerHTML=buildForm(type,id);
   document.getElementById("modal").style.display="flex";
+  if(type==="campanha")campPreviewCount();
 }
 function closeModal(){document.getElementById("modal").style.display="none";}
 function buildForm(type,id){
   if(type==="client")return buildClientForm(id);
+  if(type==="campanha")return buildCampanhaForm(id);
   if(type==="produto")return buildProdutoForm(id);
   if(type==="empresa")return buildEmpresaForm(id);
   if(type==="template")return buildTemplateForm(id);
@@ -1658,7 +1726,7 @@ function buildClientForm(id){
   const prodOpts=`<option value="">Selecionar produto...</option>`+allProdutos.filter(p=>p.ativo!==false).sort((a,b)=>(a.nomeComercial||"").localeCompare(b.nomeComercial||"","pt-BR")).map(p=>`<option value="${p.id}">${esc(p.sku||"")} — ${esc(p.nomeComercial||"")} (${esc(p.tamanho||"")})</option>`).join("");
   return`
     <div class="form-row"><div class="form-group"><label class="form-label">Nome *</label><input id="f-nome" value="${esc(c?.nome||"")}"/></div>
-    <div class="form-group"><label class="form-label">Telefone (chave) *</label><input id="f-tel" value="${esc(c?.telefone||"")}" placeholder="(11) 99999-9999" oninput="maskPhone(this)" maxlength="15"/></div></div>
+    <div class="form-group"><label class="form-label">Telefone (chave) *</label><input id="f-tel" value="${esc(c?formatTel(c.telefone):"")}" placeholder="(11) 99999-9999" oninput="maskPhone(this)" maxlength="15"/></div></div>
     <div class="form-row"><div class="form-group"><label class="form-label">E-mail</label><input id="f-email" type="email" value="${esc(c?.email||"")}"/></div>
     <div class="form-group"><label class="form-label">Aniversário</label><input id="f-aniv" type="text" placeholder="DD/MM/AAAA" oninput="maskDate(this)" maxlength="10" value="${toDMY(c?.aniversario||'')}"/></div></div>
     <div class="form-group"><label class="form-label">Etapa do funil</label><select id="f-pipeline">${pipeOpts}</select></div>
@@ -1711,6 +1779,9 @@ function buildClientForm(id){
         </div>
       </div>
     </div>
+    <div class="form-row"><div class="form-group"><label class="form-label">Listas <span style="font-size:11px;color:var(--text-muted)">(separe por vírgula)</span></label><input id="f-listas" value="${esc((c?.listas||[]).join(", "))}" placeholder="Ex: Sorteio, Natal 2026"/></div>
+    <div class="form-group" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="f-optout" style="width:auto"${c?.optOut?" checked":""}/> Não quer receber mensagens</label></div></div>
+    ${c&&(c.msgLog||[]).length?`<div class="form-group"><label class="form-label">Últimas mensagens</label><div style="font-size:12px;color:var(--text-muted);line-height:1.8">${[...c.msgLog].sort((a,b)=>(b.d||"").localeCompare(a.d||"")).slice(0,8).map(m=>`${esc(formatDateTimeBR(m.d))} — ${esc(m.t||"")}${m.c?` <span class="tag">${esc(m.c)}</span>`:""}`).join("<br>")}</div></div>`:""}
     <div class="form-group"><label class="form-label">Notas</label><textarea id="f-notas" rows="3">${esc(c?.notas||"")}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button onclick="closeModal()">Cancelar</button>
@@ -1811,16 +1882,17 @@ function removeOcasiao(i){tempOcasioes.splice(i,1);document.getElementById("ocas
 async function saveClient(){
   const nome=v("f-nome"),tel=v("f-tel");
   if(!nome||!tel)return alert("Nome e telefone são obrigatórios.");
-  const dup=allClients.find(c=>c.telefone===tel&&c.id!==editingId);
+  if(!telValido(tel)&&!confirm("Este telefone não parece um celular válido para WhatsApp. Salvar mesmo assim?"))return;
+  const dup=allClients.find(c=>telDigits(c.telefone)===telDigits(tel)&&c.id!==editingId);
   if(dup)return alert(`Telefone já cadastrado: ${dup.nome}`);
   const prefs=[];
   const existing=editingId?allClients.find(c=>c.id===editingId):null;
   const origem=v("f-origem");
   const empresaIdFinal=origem==="exposicao"?(document.getElementById("f-empresa-origem-id")?.value||""):"";
   const indicadoPorFinal=origem==="indicacao"?(document.getElementById("f-indicado-id")?.value||""):"";
-  const obj={nome,telefone:tel,email:v("f-email"),aniversario:toISO(document.getElementById("f-aniv")?.value||""),pipeline:v("f-pipeline"),origem,empresaId:empresaIdFinal,indicadoPor:indicadoPorFinal,preferencias:prefs,ocasioes:[...tempOcasioes],produtos:[...tempCliProds],notas:v("f-notas"),criadoEm:existing?.criadoEm||new Date().toISOString().slice(0,10),msgStatus:existing?.msgStatus||{}};
-  if(editingId)await db.collection("clients").doc(editingId).set(obj);
-  else await db.collection("clients").add(obj);
+  const obj={nome,telefone:telValido(tel)?formatTel(tel):tel,listas:v("f-listas").split(",").map(s=>s.trim()).filter(Boolean),optOut:!!document.getElementById("f-optout")?.checked,email:v("f-email"),aniversario:toISO(document.getElementById("f-aniv")?.value||""),pipeline:v("f-pipeline"),origem,empresaId:empresaIdFinal,indicadoPor:indicadoPorFinal,preferencias:prefs,ocasioes:[...tempOcasioes],produtos:[...tempCliProds],notas:v("f-notas"),criadoEm:existing?.criadoEm||new Date().toISOString().slice(0,10),msgStatus:existing?.msgStatus||{}};
+  if(editingId)await db.collection("clients").doc(editingId).set(obj,{merge:true});
+  else await db.collection("clients").add({...obj,msgLog:[]});
   closeModal();showToast("Cliente salvo!");
 }
 
@@ -1894,7 +1966,7 @@ async function saveEmpresa(){
 }
 
 /* TEMPLATE FORM */
-function buildTemplateForm(id){const t=id?allTemplates.find(x=>x.id===id):null;return`<div class="form-group"><label class="form-label">Título</label><input id="f-ttit" value="${esc(t?.titulo||"")}"/></div><div class="form-group"><label class="form-label">Mensagem</label><textarea id="f-tmsg" rows="6">${esc(t?.mensagem||"")}</textarea><div style="font-size:11px;color:var(--text-muted);margin-top:4px">Variáveis: <code>[Nome]</code> <code>[NomePessoa]</code> <code>[Confeitaria]</code></div></div><div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="btn-primary" onclick="saveTemplate()">Salvar</button></div>`;}
+function buildTemplateForm(id){const t=id?allTemplates.find(x=>x.id===id):null;return`<div class="form-group"><label class="form-label">Título</label><input id="f-ttit" value="${esc(t?.titulo||"")}"/></div><div class="form-group"><label class="form-label">Mensagem</label><textarea id="f-tmsg" rows="6">${esc(t?.mensagem||"")}</textarea><div style="font-size:11px;color:var(--text-muted);margin-top:4px">Variáveis: <code>[Nome]</code> <code>[Empresa]</code> <code>[NomePessoa]</code> <code>[Confeitaria]</code></div></div><div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="btn-primary" onclick="saveTemplate()">Salvar</button></div>`;}
 async function saveTemplate(){const titulo=v("f-ttit"),mensagem=v("f-tmsg");if(!titulo||!mensagem)return alert("Preencha título e mensagem.");const obj={titulo,mensagem};if(editingId)await db.collection("msgTemplates").doc(editingId).set(obj);else await db.collection("msgTemplates").add(obj);closeModal();showToast("Modelo salvo!");}
 
 /* ================================================================
@@ -1946,6 +2018,7 @@ async function importCSV(e,mod){
     // Auto-detect separator: Brazilian Excel uses semicolon
     const sep=lines[0].includes(";")&&!lines[0].includes(",")?";":","
     const header=parseCSVRow(lines[0],sep).map(h=>h.toLowerCase().trim().replace(/[^a-z0-9]/g,""));
+    if(mod==="clients"){await importClientRows(lines,header,sep);return;}
     let count=0,errors=0;
     for(let i=1;i<lines.length;i++){
       const vals=parseCSVRow(lines[i],sep);if(!vals.length)continue;
@@ -1954,13 +2027,7 @@ async function importCSV(e,mod){
       if(!row.nome&&row.name)row.nome=row.name;
       if(!row.telefone&&row.phone)row.telefone=row.phone;
       if(!row.telefone&&row.fone)row.telefone=row.fone;
-      if(mod==="clients"&&row.nome&&row.telefone){
-        const obj={nome:row.nome,telefone:row.telefone,email:row.email||"",aniversario:toISO(row.aniversario||""),pipeline:PIPELINE_CLI.includes(row.pipeline)?row.pipeline:"Novo lead",preferencias:(row.preferencias||"").split("|").filter(Boolean),ocasioes:[],produtos:[],indicadoPor:(()=>{const v=row.indicadopor||"";if(!v)return"";const byPhone=allClients.find(c=>c.telefone===v);if(byPhone)return byPhone.id;const byName=allClients.find(c=>c.nome.toLowerCase()===v.toLowerCase());return byName?byName.id:""})(),empresaId:row.empresaid||"",notas:row.notas||"",criadoEm:new Date().toISOString().slice(0,10),msgStatus:{}};
-        const ex=allClients.find(c=>c.telefone===row.telefone);
-        if(ex)await db.collection("clients").doc(ex.id).set(obj);
-        else await db.collection("clients").add(obj);
-        count++;
-      } else if(mod==="produtos"&&row.nome){
+      if(mod==="produtos"&&row.nome){
         const pid=(row.id||nextId(allProdutos,"P")).trim();
         const obj={id:pid,categoria:row.categoria||"Outro",nome:row.nome,sabor:row.sabor||"Outro",tamanho:TAMANHOS.includes(row.tamanho)?row.tamanho:"M",preco:parseFloat((row.preco||"0").replace(",","."))||0,custo:parseFloat((row.custo||"0").replace(",","."))||0};
         const ex=allProdutos.find(p=>p.id===pid);
@@ -1981,6 +2048,66 @@ async function importCSV(e,mod){
     }catch(err){showToast("Erro na importação: "+err.message,"err");console.error(err);}
   };
   reader.readAsArrayBuffer(file);
+}
+/* Importação de clientes: compara pelo telefone normalizado e NUNCA apaga dados existentes.
+   Colunas aceitas: nome, telefone, email, aniversario (DD/MM/AAAA), empresa (nome), listas (separadas por |),
+   origem (indicacao|exposicao|redes_sociais|outros), pipeline, preferencias, notas. */
+async function importClientRows(lines,header,sep){
+  const ORIGENS=["indicacao","exposicao","redes_sociais","outros"];
+  const byTel={};allClients.forEach(c=>{const k=telDigits(c.telefone);if(k&&!byTel[k])byTel[k]=c;});
+  const empCache={};allEmpresas.forEach(e=>{empCache[normalizeName(e.nome)]=e.id;});
+  let empMax=Math.max(0,...allEmpresas.map(e=>parseInt(String(e.id||"").replace(/\D/g,""))).filter(n=>!isNaN(n)));
+  const seen={};
+  let criados=0,atualizados=0,iguais=0,invalidos=0,repetidos=0,empresasNovas=0;
+  let batch=db.batch(),ops=0;
+  const flush=async()=>{if(ops){await batch.commit();batch=db.batch();ops=0;}};
+  for(let i=1;i<lines.length;i++){
+    const vals=parseCSVRow(lines[i],sep);if(!vals.length)continue;
+    const row={};header.forEach((h,idx)=>{row[h]=(vals[idx]||"").trim();});
+    if(!row.nome&&row.name)row.nome=row.name;
+    if(!row.telefone&&row.phone)row.telefone=row.phone;
+    if(!row.telefone&&row.fone)row.telefone=row.fone;
+    if(!row.telefone&&row.celular)row.telefone=row.celular;
+    if(!row.nome||!row.telefone)continue;
+    const k=telDigits(row.telefone);
+    if(!telValido(k)){invalidos++;continue;}
+    if(seen[k]){repetidos++;continue;}
+    seen[k]=true;
+    let empresaId=row.empresaid||"";
+    const empNome=row.empresa||"";
+    if(!empresaId&&empNome){
+      const nk=normalizeName(empNome);
+      if(!empCache[nk]){
+        empMax++;const eid="E"+String(empMax).padStart(3,"0");
+        await db.collection("empresas").doc(eid).set({id:eid,nome:empNome,endereco:"",contato:"",telefone:"",pipeline:"Realizada",notas:"Criada na importação de clientes",exposicoes:[]});
+        empCache[nk]=eid;empresasNovas++;
+      }
+      empresaId=empCache[nk];
+    }
+    const listas=(row.listas||row.lista||"").split("|").map(s=>s.trim()).filter(Boolean);
+    const aniv=toISO(row.aniversario||"");
+    const origem=ORIGENS.includes(row.origem)?row.origem:(empresaId?"exposicao":"");
+    const ex=byTel[k];
+    if(ex){
+      // Já existe: só completa o que está vazio e acrescenta listas
+      const upd={};
+      if(!ex.email&&row.email)upd.email=row.email;
+      if(!ex.aniversario&&aniv)upd.aniversario=aniv;
+      if(!ex.empresaId&&empresaId)upd.empresaId=empresaId;
+      if(!ex.origem&&origem)upd.origem=origem;
+      const novas=listas.filter(l=>!(ex.listas||[]).includes(l));
+      if(novas.length)upd.listas=firebase.firestore.FieldValue.arrayUnion(...novas);
+      if(row.notas&&!(ex.notas||"").includes(row.notas))upd.notas=(ex.notas?ex.notas+"\n":"")+row.notas;
+      if(Object.keys(upd).length){batch.update(db.collection("clients").doc(ex.id),upd);ops++;atualizados++;}else iguais++;
+    }else{
+      const ref=db.collection("clients").doc();
+      batch.set(ref,{nome:row.nome,telefone:formatTel(k),email:row.email||"",aniversario:aniv,pipeline:PIPELINE_CLI.includes(row.pipeline)?row.pipeline:"Novo lead",origem,empresaId,indicadoPor:"",preferencias:(row.preferencias||"").split("|").filter(Boolean),ocasioes:[],produtos:[],listas,optOut:false,notas:row.notas||"",criadoEm:new Date().toISOString().slice(0,10),msgStatus:{},msgLog:[]});
+      ops++;criados++;
+    }
+    if(ops>=400){await flush();showToast(`Importando... ${i}/${lines.length-1}`);}
+  }
+  await flush();
+  showToast(`✓ Importação: ${criados} novo(s), ${atualizados} atualizado(s), ${iguais} sem mudança${empresasNovas?`, ${empresasNovas} empresa(s) criada(s)`:""}${invalidos?`, ${invalidos} telefone(s) inválido(s)`:""}${repetidos?`, ${repetidos} repetido(s) no arquivo`:""}.`);
 }
 function parseCSVRow(row,sep=","){const res=[];let cur="",inQ=false;for(let i=0;i<row.length;i++){const ch=row[i];if(ch==='"'){if(inQ&&row[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(ch===sep&&!inQ){res.push(cur);cur="";}else cur+=ch;}res.push(cur);return res.map(v=>v.replace(/^"|"$/g,"").trim());}
 
@@ -2259,256 +2386,372 @@ window.addEventListener("DOMContentLoaded",async()=>{
 });
 
 function buildDispatchList(){
-  // Coleta todos os eventos dos clientes dentro do per\u00edodo
-  const periodo=parseInt(document.getElementById("disp-periodo")?.value||"7");
-  const soHoje=document.getElementById("disp-periodo")?.value==="hoje";
-  const dias=soHoje?0:periodo;
+  // Aniversários e datas especiais dos clientes dentro do período (o status de envio vale por ano)
+  const sel=document.getElementById("disp-periodo")?.value||"7";
+  const dias=sel==="hoje"?0:(parseInt(sel)||7);
   const events=[];
-
   allClients.forEach(c=>{
-    // Anivers\u00e1rio do cliente
+    if(c.optOut)return;
     if(c.aniversario){
       const d=daysTill(c.aniversario);
-      if(d!==null&&d<=(soHoje?0:dias)&&d>=0){
-        events.push({
-          clienteId:c.id,nome:c.nome,telefone:c.telefone,
-          tipo:"aniversario_cliente",tipoLabel:"\ud83c\udf82 Anivers\u00e1rio",
-          diasAte:d,pipeline:c.pipeline,
-          msgKey:"disp_aniv_"+c.id,
-          sent:!!(c.msgStatus?.["disp_aniv_"+c.id]),
-          defaultTemplate:"t1"
-        });
+      if(d!==null&&d>=0&&d<=dias){
+        const sk=keyAniv(d);
+        events.push({clienteId:c.id,nome:c.nome,telefone:c.telefone,tipo:"aniversario_cliente",tipoLabel:"🎂 Aniversário",diasAte:d,pipeline:c.pipeline,statusKey:sk,msgKey:c.id+"__"+sk,sent:!!(c.msgStatus&&c.msgStatus[sk]),defaultTemplate:"t1"});
       }
     }
-    // Ocasi\u00f5es especiais
-    (c.ocasioes||[]).forEach((o,i)=>{
+    (c.ocasioes||[]).forEach(o=>{
       if(!o.data)return;
       const d=daysTill(o.data);
-      if(d!==null&&d<=(soHoje?0:dias)&&d>=0){
-        const emoji=emojiOcasiao(o.ocasiao);
-        events.push({
-          clienteId:c.id,nome:c.nome,telefone:c.telefone,
-          tipo:"ocasiao_"+i,tipoLabel:emoji+" "+o.ocasiao+" de "+o.pessoa,
-          diasAte:d,pipeline:c.pipeline,
-          pessoa:o.pessoa,relacao:o.relacao,
-          msgKey:"disp_oc_"+c.id+"_"+i,
-          sent:!!(c.msgStatus?.["disp_oc_"+c.id+"_"+i]),
-          defaultTemplate:o.ocasiao==="Anivers\u00e1rio"?"t3":"t2"
-        });
+      if(d!==null&&d>=0&&d<=dias){
+        const sk=keyOcasiao(o,d);
+        events.push({clienteId:c.id,nome:c.nome,telefone:c.telefone,tipo:"ocasiao",tipoLabel:emojiOcasiao(o.ocasiao)+" "+o.ocasiao+" de "+o.pessoa,diasAte:d,pipeline:c.pipeline,pessoa:o.pessoa,relacao:o.relacao,statusKey:sk,msgKey:c.id+"__"+sk,sent:!!(c.msgStatus&&c.msgStatus[sk]),defaultTemplate:o.ocasiao==="Aniversário"?"t3":"t2"});
       }
     });
   });
-
-  // Ordena por dias, depois por nome
-  events.sort((a,b)=>a.diasAte-b.diasAte||a.nome.localeCompare(b.nome));
+  events.sort((a,b)=>a.diasAte-b.diasAte||(a.nome||"").localeCompare(b.nome||"","pt-BR"));
   return events;
 }
 
 function renderDisparos(){
-  const soHoje=document.getElementById("disp-periodo")?.value==="hoje";
   const soPendentes=document.getElementById("disp-so-pendentes")?.checked;
   let events=buildDispatchList();
   const total=events.length;
   const pendentes=events.filter(e=>!e.sent).length;
-
-  // Update badge
   const badge=document.getElementById("disparos-badge");
   if(badge)badge.innerHTML=pendentes>0?`<span class="pending-badge">${pendentes}</span>`:"";
-
   if(soPendentes)events=events.filter(e=>!e.sent);
-
   const list=document.getElementById("disp-list");
   const summary=document.getElementById("disp-summary");
   if(!list)return;
-
-  // Summary cards
   if(summary){
-    const hoje=events.filter(e=>e.diasAte===0).length;
-    const amanha=events.filter(e=>e.diasAte===1).length;
-    const semana=events.filter(e=>e.diasAte<=7).length;
+    const card=(lbl,val,color)=>`<div class="metric-card" style="padding:10px 14px"><div class="metric-label">${lbl}</div><div class="metric-value" style="${color?"color:"+color+";":""}font-size:22px">${val}</div></div>`;
     summary.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:4px">
-      <div class="metric-card" style="padding:10px 14px">
-        <div class="metric-label">Hoje</div>
-        <div class="metric-value" style="color:var(--rosa);font-size:22px">${events.filter(e=>e.diasAte===0).length}</div>
-      </div>
-      <div class="metric-card" style="padding:10px 14px">
-        <div class="metric-label">Amanh\u00e3</div>
-        <div class="metric-value" style="font-size:22px">${events.filter(e=>e.diasAte===1).length}</div>
-      </div>
-      <div class="metric-card" style="padding:10px 14px">
-        <div class="metric-label">Esta semana</div>
-        <div class="metric-value" style="color:var(--amarelo);font-size:22px">${events.filter(e=>e.diasAte<=7).length}</div>
-      </div>
-      <div class="metric-card" style="padding:10px 14px">
-        <div class="metric-label">Pendentes</div>
-        <div class="metric-value" style="color:var(--rosa);font-size:22px">${pendentes}</div>
-      </div>
-      <div class="metric-card" style="padding:10px 14px">
-        <div class="metric-label">Enviados</div>
-        <div class="metric-value" style="color:var(--verde);font-size:22px">${total-pendentes}</div>
-      </div>
+      ${card("Hoje",events.filter(e=>e.diasAte===0).length,"var(--rosa)")}
+      ${card("Amanhã",events.filter(e=>e.diasAte===1).length,"")}
+      ${card("Esta semana",events.filter(e=>e.diasAte<=7).length,"var(--amarelo)")}
+      ${card("Pendentes",pendentes,"var(--rosa)")}
+      ${card("Enviados",total-pendentes,"var(--verde)")}
     </div>`;
   }
-
   if(events.length===0){
-    list.innerHTML=`<div class="empty">${soPendentes?"Nenhum disparo pendente no per\u00edodo \ud83c\udf89":"Nenhuma data especial no per\u00edodo selecionado"}</div>`;
+    list.innerHTML=`<div class="empty">${soPendentes?"Nenhum disparo pendente no período 🎉":"Nenhuma data especial no período selecionado"}</div>`;
     return;
   }
-
-  // Agrupar por dia
   const byDay={};
   events.forEach(e=>{
-    const key=e.diasAte===0?"hoje":e.diasAte===1?"amanha":"d"+e.diasAte;
-    if(!byDay[key])byDay[key]={label:e.diasAte===0?"Hoje":e.diasAte===1?"Amanh\u00e3":"Em "+e.diasAte+" dias",dias:e.diasAte,items:[]};
-    byDay[key].items.push(e);
+    const k="d"+e.diasAte;
+    if(!byDay[k])byDay[k]={label:e.diasAte===0?"Hoje":e.diasAte===1?"Amanhã":"Em "+e.diasAte+" dias",dias:e.diasAte,items:[]};
+    byDay[k].items.push(e);
   });
-
+  window._dispEvents={};
   let html="";
   Object.values(byDay).sort((a,b)=>a.dias-b.dias).forEach(day=>{
     const dayColor=day.dias===0?"var(--rosa)":day.dias===1?"var(--amarelo)":"var(--verde)";
-    html+=`<div class="disp-day-header" style="color:${dayColor}">
-      <strong>${day.label}</strong> <span style="font-size:11px;font-weight:400">${day.items.length} cliente(s)</span>
-      <span></span>
-    </div>`;
-
+    html+=`<div class="disp-day-header" style="color:${dayColor}"><strong>${day.label}</strong> <span style="font-size:11px;font-weight:400">${day.items.length} cliente(s)</span><span></span></div>`;
     day.items.forEach(e=>{
+      window._dispEvents[e.msgKey]=e;
       const cls=e.diasAte===0?"disp-urgente":e.diasAte<=7?"disp-proximo":"disp-ok";
       const pc=PIPELINE_COLORS[e.pipeline]||"#888";
       const templateOpts=allTemplates.map(t=>`<option value="${t.id}"${t.id===e.defaultTemplate?" selected":""}>${esc(t.titulo)}</option>`).join("");
-      const waMsg=buildWAMsg(e);
-      const waUrl=e.telefone?`https://wa.me/55${e.telefone.replace(/\\D/g,"")}?text=${encodeURIComponent(waMsg)}`:null;
-
-      html+=`<div class="disp-card ${cls}${e.sent?" sent":""}" id="dcard-${esc(e.msgKey)}">
+      const ok=telValido(e.telefone);
+      html+=`<div class="disp-card ${cls}${e.sent?" sent":""}" id="dcard-${e.msgKey}">
         <div style="display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap">
           <div style="flex:1;min-width:180px">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
               <span style="font-weight:500;font-size:14px">${esc(e.nome)}</span>
-              <span class="disp-tipo-badge ${cls}">${e.tipoLabel}</span>
-              <span class="badge" style="background:${pc}22;color:${pc}">${e.pipeline}</span>
-              ${e.sent?`<span class="badge" style="background:var(--verde-light);color:var(--verde)">\u2713 Enviado</span>`:""}
+              <span class="disp-tipo-badge ${cls}">${esc(e.tipoLabel)}</span>
+              <span class="badge" style="background:${pc}22;color:${pc}">${esc(e.pipeline||"")}</span>
             </div>
-            ${e.telefone?`<div style="font-size:12px;color:var(--text-muted)">${esc(e.telefone)}</div>`:""}
-            <div style="margin-top:8px">
-              <select class="template-select" id="tsel-${esc(e.msgKey)}" onchange="updateWALink('${esc(e.msgKey)}','${e.clienteId}','${esc(e.telefone||"")}','${esc(e.pessoa||"")}')">
-                ${templateOpts}
-              </select>
-            </div>
-            <div style="margin-top:6px;font-size:12px;color:var(--text-muted);background:var(--cinza-light);border-radius:var(--radius-sm);padding:8px 10px;line-height:1.5" id="prev-${esc(e.msgKey)}">${esc(waMsg)}</div>
+            ${e.telefone?`<div style="font-size:12px;color:var(--text-muted)">${esc(formatTel(e.telefone))}</div>`:""}
+            <div style="margin-top:8px"><select class="template-select" id="tsel-${e.msgKey}" onchange="updateWALink('${e.msgKey}')">${templateOpts}</select></div>
+            <div style="margin-top:6px;font-size:12px;color:var(--text-muted);background:var(--cinza-light);border-radius:var(--radius-sm);padding:8px 10px;line-height:1.5;white-space:pre-wrap" id="prev-${e.msgKey}">${esc(buildWAMsg(e,e.defaultTemplate))}</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;align-items:flex-end">
-            ${waUrl?`<a href="${esc(waUrl)}" target="_blank" class="wa-btn" id="walink-${esc(e.msgKey)}" onclick="autoMarkSent('${esc(e.msgKey)}','${e.clienteId}')">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-              Abrir WhatsApp
-            </a>`:`<span style="font-size:12px;color:var(--text-muted)">Sem telefone cadastrado</span>`}
-            <button class="sent-btn ${e.sent?"done":"pending"}" id="sbtn-${esc(e.msgKey)}" onclick="toggleDispSent('${esc(e.msgKey)}','${e.clienteId}',this)">
-              ${e.sent?"\u2713 Enviado":"\u25cb Marcar enviado"}
-            </button>
+            ${ok?`<button class="wa-btn" onclick="dispOpenWA('${e.msgKey}')">${WA_ICON} Abrir WhatsApp</button>`:`<span style="font-size:12px;color:var(--text-muted)">${e.telefone?"Telefone inválido":"Sem telefone cadastrado"}</span>`}
+            <button class="sent-btn ${e.sent?"done":"pending"}" id="sbtn-${e.msgKey}" onclick="toggleDispSent('${e.msgKey}')">${e.sent?"✓ Enviado":"○ Marcar enviado"}</button>
           </div>
         </div>
       </div>`;
     });
   });
-
   list.innerHTML=html;
 }
 
-function buildWAMsg(e){
-  // Pega o template selecionado (ou o default)
-  const selEl=document.getElementById("tsel-"+e.msgKey);
-  const tId=selEl?selEl.value:e.defaultTemplate;
+function buildWAMsg(e,tIdFixo){
+  const tId=tIdFixo||document.getElementById("tsel-"+e.msgKey)?.value||e.defaultTemplate;
   const template=allTemplates.find(t=>t.id===tId)||allTemplates[0];
   if(!template)return"";
-  const primeiroNome=e.nome.split(" ")[0];
-  return template.mensagem
-    .replace(/\\[Nome\\]/g,primeiroNome)
-    .replace(/\\[NomePessoa\\]/g,e.pessoa||"algu\u00e9m especial")
-    .replace(/\\[Confeitaria\\]/g,appConfig.nome||"nossa confeitaria");
+  const c=allClients.find(x=>x.id===e.clienteId)||{nome:e.nome};
+  return fillTemplate(template.mensagem,c,e.pessoa);
 }
-
-function updateWALink(msgKey,clienteId,telefone,pessoa){
-  const selEl=document.getElementById("tsel-"+msgKey);
-  const tId=selEl?selEl.value:"";
-  const template=allTemplates.find(t=>t.id===tId)||allTemplates[0];
-  if(!template)return;
-  const c=allClients.find(x=>x.id===clienteId);
-  const primeiroNome=c?c.nome.split(" ")[0]:"";
-  const msg=template.mensagem
-    .replace(/\\[Nome\\]/g,primeiroNome)
-    .replace(/\\[NomePessoa\\]/g,pessoa||"algu\u00e9m especial")
-    .replace(/\\[Confeitaria\\]/g,appConfig.nome||"nossa confeitaria");
-
+function updateWALink(msgKey){
+  const e=(window._dispEvents||{})[msgKey];if(!e)return;
   const prev=document.getElementById("prev-"+msgKey);
-  if(prev)prev.textContent=msg;
-
-  const waLink=document.getElementById("walink-"+msgKey);
-  if(waLink&&telefone){
-    waLink.href="https://wa.me/55"+telefone.replace(/\\D/g,"")+"?text="+encodeURIComponent(msg);
-  }
+  if(prev)prev.textContent=buildWAMsg(e);
 }
-
-async function autoMarkSent(msgKey,clienteId){
-  // Marca como enviado automaticamente ao clicar em Abrir WhatsApp
-  const c=allClients.find(x=>x.id===clienteId);
-  if(!c)return;
-  const msgStatus={...(c.msgStatus||{}),[msgKey]:true};
-  await db.collection("clients").doc(clienteId).update({msgStatus});
-  // Update UI without full re-render
-  const card=document.getElementById("dcard-"+msgKey);
-  const btn=document.getElementById("sbtn-"+msgKey);
-  if(card)card.classList.add("sent");
-  if(btn){btn.className="sent-btn done";btn.textContent="\u2713 Enviado";}
-  // Update badge
-  setTimeout(()=>{
-    const pending=buildDispatchList().filter(e=>!e.sent).length;
-    const badge=document.getElementById("disparos-badge");
-    if(badge)badge.innerHTML=pending>0?`<span class="pending-badge">${pending}</span>`:"";
-  },500);
+async function dispOpenWA(msgKey){
+  const e=(window._dispEvents||{})[msgKey];if(!e)return;
+  if(!openWA(e.telefone,buildWAMsg(e)))return;
+  const t=allTemplates.find(x=>x.id===document.getElementById("tsel-"+msgKey)?.value);
+  await setDispSent(e,true);
+  logMsg(e.clienteId,t?t.titulo:"",e.tipoLabel);
 }
-
-async function toggleDispSent(msgKey,clienteId,btn){
-  const c=allClients.find(x=>x.id===clienteId);
-  if(!c)return;
-  const current=!!(c.msgStatus?.[msgKey]);
-  const msgStatus={...(c.msgStatus||{}),[msgKey]:!current};
-  await db.collection("clients").doc(clienteId).update({msgStatus});
-  btn.className="sent-btn "+(!current?"done":"pending");
-  btn.textContent=!current?"\u2713 Enviado":"\u25cb Marcar enviado";
-  const card=document.getElementById("dcard-"+msgKey);
-  if(card){if(!current)card.classList.add("sent");else card.classList.remove("sent");}
-  setTimeout(()=>{
-    const pending=buildDispatchList().filter(e=>!e.sent).length;
-    const badge=document.getElementById("disparos-badge");
-    if(badge)badge.innerHTML=pending>0?`<span class="pending-badge">${pending}</span>`:"";
-  },300);
+async function setDispSent(e,val){
+  try{await db.collection("clients").doc(e.clienteId).update({["msgStatus."+e.statusKey]:val});}
+  catch(err){showToast("Erro ao salvar: "+err.message,"err");return;}
+  e.sent=val;
+  const card=document.getElementById("dcard-"+e.msgKey);
+  const btn=document.getElementById("sbtn-"+e.msgKey);
+  if(card)card.classList.toggle("sent",val);
+  if(btn){btn.className="sent-btn "+(val?"done":"pending");btn.textContent=val?"✓ Enviado":"○ Marcar enviado";}
+  updateDisparosBadge();
 }
-
+async function toggleDispSent(msgKey){
+  const e=(window._dispEvents||{})[msgKey];if(!e)return;
+  await setDispSent(e,!e.sent);
+}
 async function markAllSent(){
   const events=buildDispatchList().filter(e=>!e.sent);
   if(!events.length)return showToast("Nenhum disparo pendente.");
   if(!confirm(`Marcar ${events.length} disparo(s) como enviado?`))return;
-  // Group by client to minimize writes
   const byClient={};
-  events.forEach(e=>{
-    if(!byClient[e.clienteId])byClient[e.clienteId]={clienteId:e.clienteId,keys:[]};
-    byClient[e.clienteId].keys.push(e.msgKey);
-  });
-  for(const {clienteId,keys} of Object.values(byClient)){
-    const c=allClients.find(x=>x.id===clienteId);
-    if(!c)continue;
-    const msgStatus={...(c.msgStatus||{})};
-    keys.forEach(k=>msgStatus[k]=true);
-    await db.collection("clients").doc(clienteId).update({msgStatus});
+  events.forEach(e=>{(byClient[e.clienteId]=byClient[e.clienteId]||[]).push(e.statusKey);});
+  for(const [clienteId,keys] of Object.entries(byClient)){
+    const upd={};keys.forEach(k=>upd["msgStatus."+k]=true);
+    await db.collection("clients").doc(clienteId).update(upd);
   }
-  showToast(`\u2713 ${events.length} disparos marcados como enviados!`);
+  showToast(`✓ ${events.length} disparos marcados como enviados!`);
   renderDisparos();
 }
-
-// Update disparos badge whenever clients change
+// Atualiza o contador da aba Disparos sempre que os clientes mudam
 function updateDisparosBadge(){
   const pending=buildDispatchList().filter(e=>!e.sent).length;
   const badge=document.getElementById("disparos-badge");
   if(badge)badge.innerHTML=pending>0?`<span class="pending-badge">${pending}</span>`:"";
 }
+
+/* ================================================================
+   CAMPANHAS (fila de envio pelo WhatsApp)
+================================================================ */
+function campPublico(cp){
+  return allClients.filter(c=>(!cp.lista||(c.listas||[]).includes(cp.lista))&&(!cp.empresaId||c.empresaId===cp.empresaId)&&(!cp.pipeline||c.pipeline===cp.pipeline))
+    .sort((a,b)=>clientEmpresaNome(a).localeCompare(clientEmpresaNome(b),"pt-BR")||(a.nome||"").localeCompare(b.nome||"","pt-BR"));
+}
+function campStats(cp){
+  const pub=campPublico(cp),env=cp.enviados||{},hoje=todayStr();
+  const elegiveis=pub.filter(c=>!c.optOut&&telValido(c.telefone));
+  const enviados=elegiveis.filter(c=>env[c.id]).length;
+  const hojeN=Object.values(env).filter(d=>isoLocalDate(d)===hoje).length;
+  return{pub,elegiveis,enviados,pendentes:elegiveis.length-enviados,hoje:hojeN,optOut:pub.filter(c=>c.optOut).length,invalidos:pub.filter(c=>!c.optOut&&!telValido(c.telefone)).length};
+}
+function campPublicoLabel(cp){
+  const p=[];
+  if(cp.lista)p.push("Lista: "+cp.lista);
+  if(cp.empresaId)p.push("Empresa: "+getEmpresaNameById(cp.empresaId));
+  if(cp.pipeline)p.push("Etapa: "+cp.pipeline);
+  return p.join(" · ")||"Todos os clientes";
+}
+function renderCampanhas(){
+  const el=document.getElementById("camp-content");if(!el)return;
+  if(campErro&&!allCampanhas.length){el.innerHTML=`<div class="info-box">Não foi possível carregar as campanhas: ${esc(campErro)}<br>Se a mensagem fala em "permissions", é preciso liberar a coleção <code>campanhas</code> nas regras do Firestore.</div>`;return;}
+  const cp=campAtual?allCampanhas.find(x=>x.id===campAtual):null;
+  if(cp)return renderCampanhaDetalhe(cp,el);
+  campAtual=null;
+  if(!allCampanhas.length){el.innerHTML=`<div class="empty">Nenhuma campanha ainda. Clique em <strong>+ Nova campanha</strong>, escolha um modelo de mensagem e uma lista de clientes.</div>`;return;}
+  el.innerHTML=allCampanhas.map(cp=>{
+    const s=campStats(cp),t=allTemplates.find(x=>x.id===cp.templateId);
+    const pct=s.elegiveis.length?Math.round(s.enviados/s.elegiveis.length*100):0;
+    return`<div class="data-card" style="cursor:pointer" onclick="abrirCampanha('${cp.id}')">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <div style="flex:1;min-width:200px">
+          <div style="font-weight:500;font-size:15px">${esc(cp.nome)}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${esc(campPublicoLabel(cp))} · Modelo: ${esc(t?t.titulo:"—")}</div>
+          <div style="height:6px;background:var(--cinza-light);border-radius:99px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--verde)"></div></div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:var(--text-muted)">
+          <div style="font-size:18px;font-weight:500;color:var(--text)">${s.enviados}/${s.elegiveis.length}</div>
+          <div>hoje: ${s.hoje}/${cp.metaDiaria||200}</div>
+        </div>
+        <div style="display:flex;gap:5px" onclick="event.stopPropagation()">
+          <button class="btn-sm" onclick="openModal('campanha','${cp.id}')">Editar</button>
+          <button class="btn-sm btn-danger" onclick="deleteDoc('campanhas','${cp.id}')">✕</button>
+        </div>
+      </div>
+    </div>`;}).join("");
+}
+function abrirCampanha(id){campAtual=id;campFiltro="";campOverride=false;renderCampanhas();window.scrollTo(0,0);}
+function fecharCampanha(){campAtual=null;renderCampanhas();}
+function campLotes(cp,pub){
+  const opts=[];
+  const listas=[...new Set(pub.flatMap(c=>c.listas||[]))].filter(l=>l!==cp.lista).sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true}));
+  listas.forEach(l=>opts.push({v:"l:"+l,t:"Lista: "+l,n:pub.filter(c=>(c.listas||[]).includes(l)).length}));
+  if(!cp.empresaId){
+    const emps={};pub.forEach(c=>{if(c.empresaId)emps[c.empresaId]=(emps[c.empresaId]||0)+1;});
+    Object.entries(emps).sort((a,b)=>getEmpresaNameById(a[0]).localeCompare(getEmpresaNameById(b[0]),"pt-BR")).forEach(([id,n])=>opts.push({v:"e:"+id,t:"Empresa: "+getEmpresaNameById(id),n}));
+  }
+  return opts;
+}
+function campFiltrar(pub){
+  if(!campFiltro)return pub;
+  const val=campFiltro.slice(2);
+  return campFiltro.startsWith("l:")?pub.filter(c=>(c.listas||[]).includes(val)):pub.filter(c=>c.empresaId===val);
+}
+function campProximo(cp){
+  const env=cp.enviados||{},pul=cp.pulados||{};
+  return campFiltrar(campPublico(cp)).find(c=>!c.optOut&&telValido(c.telefone)&&!env[c.id]&&!pul[c.id])||null;
+}
+function renderCampanhaDetalhe(cp,el){
+  const s=campStats(cp),t=allTemplates.find(x=>x.id===cp.templateId);
+  const env=cp.enviados||{},pul=cp.pulados||{},meta=cp.metaDiaria||200;
+  const lotes=campLotes(cp,s.pub);
+  if(campFiltro&&!lotes.some(o=>o.v===campFiltro))campFiltro="";
+  const pubF=campFiltrar(s.pub);
+  const prox=campProximo(cp);
+  const metaAtingida=s.hoje>=meta;
+  const tplOpts=allTemplates.map(x=>`<option value="${x.id}"${x.id===cp.templateId?" selected":""}>${esc(x.titulo)}</option>`).join("");
+  const card=(lbl,val,color)=>`<div class="metric-card" style="padding:10px 14px"><div class="metric-label">${lbl}</div><div class="metric-value" style="${color?"color:"+color+";":""}font-size:22px">${val}</div></div>`;
+  const rows=campSoPend?pubF.filter(c=>!env[c.id]):pubF;
+  const proxHtml=prox?`<div class="msg-card" style="border-color:#a8e6c4">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Próximo contato</div>
+      <div style="font-weight:500;font-size:15px">${esc(prox.nome)} <span style="font-size:12px;color:var(--text-muted);font-weight:400">${esc(formatTel(prox.telefone))}${clientEmpresaNome(prox)?" · "+esc(clientEmpresaNome(prox)):""}</span></div>
+      <div class="msg-preview">${esc(t?fillTemplate(t.mensagem,prox):"Escolha um modelo de mensagem.")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="wa-btn" onclick="campEnviar('${cp.id}','${prox.id}')"${t?"":" disabled"}>${WA_ICON} Abrir WhatsApp e ir para o próximo</button>
+        <button class="btn-sm" onclick="campPular('${cp.id}','${prox.id}')">Pular</button>
+        <button class="btn-sm" onclick="toggleOptOut('${prox.id}')">🚫 Não quer receber</button>
+        <span style="font-size:11px;color:var(--text-muted)">Atalho: tecla <strong>Enter</strong></span>
+      </div>
+    </div>`:`<div class="empty" style="margin-bottom:12px">${s.pendentes?"Nenhum pendente neste lote 🎉 (contatos pulados ficam na lista abaixo).":"Campanha concluída 🎉"}</div>`;
+  const rowsHtml=rows.slice(0,500).map(c=>{
+    const sent=env[c.id],ok=telValido(c.telefone);
+    const st=c.optOut?`<span class="tag" style="color:var(--rosa)">🚫 Não quer receber</span>`:!ok?`<span class="tag" style="color:var(--rosa)">Telefone inválido</span>`:sent?`<span class="badge" style="background:var(--verde-light);color:var(--verde)">✓ ${esc(formatDateTimeBR(sent))}</span>`:pul[c.id]?`<span class="tag">Pulado</span>`:"";
+    return`<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--cinza-border);flex-wrap:wrap">
+      <div style="flex:1;min-width:160px"><span style="font-size:13px">${esc(c.nome)}</span> <span style="font-size:11px;color:var(--text-muted)">${esc(formatTel(c.telefone))}${clientEmpresaNome(c)?" · "+esc(clientEmpresaNome(c)):""}</span></div>
+      ${st}
+      ${!c.optOut&&ok&&t?`<button class="btn-sm btn-wa" onclick="campEnviar('${cp.id}','${c.id}',true)">${sent?"Reenviar":"Abrir"}</button>`:""}
+      ${sent?`<button class="btn-sm" onclick="campDesfazer('${cp.id}','${c.id}')" title="Desmarcar envio">↺</button>`:""}
+      <button class="btn-sm" onclick="toggleOptOut('${c.id}')" title="${c.optOut?"Voltar a receber mensagens":"Não quer receber mensagens"}">${c.optOut?"Reativar":"🚫"}</button>
+    </div>`;}).join("");
+  el.innerHTML=`
+    <button class="btn-sm" onclick="fecharCampanha()" style="margin-bottom:10px">← Campanhas</button>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div><div style="font-size:18px;font-weight:500">${esc(cp.nome)}</div><div style="font-size:12px;color:var(--text-muted)">${esc(campPublicoLabel(cp))}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label style="font-size:12px;color:var(--text-muted)">Modelo <select onchange="campUpdate('${cp.id}',{templateId:this.value})" style="width:auto">${tplOpts}</select></label>
+        <label style="font-size:12px;color:var(--text-muted)">Meta/dia <input type="number" min="1" value="${meta}" onchange="campUpdate('${cp.id}',{metaDiaria:parseInt(this.value)||200})" style="width:80px"/></label>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px">
+      ${card("Público",s.pub.length,"")}
+      ${card("Enviados",s.enviados,"var(--verde)")}
+      ${card("Pendentes",s.pendentes,"var(--rosa)")}
+      ${card("Hoje",s.hoje+"/"+meta,metaAtingida?"var(--rosa)":"var(--amarelo)")}
+      ${card("Não querem receber",s.optOut,"")}
+      ${s.invalidos?card("Telefone inválido",s.invalidos,""):""}
+    </div>
+    ${metaAtingida?`<div class="info-box" style="background:var(--amarelo-light);border-color:#f3d19c;color:#8a5a00">Meta de hoje atingida (${meta}). Para proteger o número, o ideal é continuar amanhã.</div>`:""}
+    <div class="filter-bar">
+      <select onchange="campFiltro=this.value;renderCampanhas()" style="max-width:300px">
+        <option value="">Todos os lotes (${s.pub.length})</option>
+        ${lotes.map(o=>`<option value="${esc(o.v)}"${o.v===campFiltro?" selected":""}>${esc(o.t)} (${o.n})</option>`).join("")}
+      </select>
+      <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer"><input type="checkbox" style="width:auto"${campSoPend?" checked":""} onchange="campSoPend=this.checked;renderCampanhas()"/> Só pendentes</label>
+    </div>
+    ${proxHtml}
+    <div style="font-size:12px;color:var(--text-muted);margin:6px 0">${rows.length} contato(s)</div>
+    <div>${rowsHtml}${rows.length>500?`<div style="font-size:12px;color:var(--text-muted);padding:8px">Mostrando 500 de ${rows.length}. Use o filtro de lote.</div>`:""}</div>`;
+}
+async function campUpdate(id,obj){try{await db.collection("campanhas").doc(id).update(obj);}catch(e){showToast("Erro: "+e.message,"err");}}
+async function campEnviar(cpId,clientId,manual){
+  const cp=allCampanhas.find(x=>x.id===cpId),c=allClients.find(x=>x.id===clientId);
+  const t=cp&&allTemplates.find(x=>x.id===cp.templateId);
+  if(!cp||!c)return;
+  if(!t)return showToast("Escolha um modelo de mensagem para a campanha.","err");
+  if(c.optOut)return showToast("Este cliente não quer receber mensagens.","err");
+  if(!manual&&campStats(cp).hoje>=(cp.metaDiaria||200)&&!campOverride){campOverride=true;showToast("Meta de hoje atingida. Clique de novo se quiser continuar mesmo assim.","err");return;}
+  if(!openWA(c.telefone,fillTemplate(t.mensagem,c)))return;
+  const iso=new Date().toISOString();
+  cp.enviados={...(cp.enviados||{}),[clientId]:iso};
+  renderCampanhas();
+  try{
+    await db.collection("campanhas").doc(cpId).update({["enviados."+clientId]:iso});
+    logMsg(clientId,t.titulo,cp.nome);
+  }catch(e){showToast("Erro ao salvar o envio: "+e.message,"err");}
+}
+async function campPular(cpId,clientId){
+  const cp=allCampanhas.find(x=>x.id===cpId);if(!cp)return;
+  cp.pulados={...(cp.pulados||{}),[clientId]:true};renderCampanhas();
+  await campUpdate(cpId,{["pulados."+clientId]:true});
+}
+async function campDesfazer(cpId,clientId){
+  const cp=allCampanhas.find(x=>x.id===cpId);if(!cp)return;
+  if(cp.enviados)delete cp.enviados[clientId];
+  renderCampanhas();
+  await campUpdate(cpId,{["enviados."+clientId]:firebase.firestore.FieldValue.delete()});
+}
+async function toggleOptOut(clientId){
+  const c=allClients.find(x=>x.id===clientId);if(!c)return;
+  c.optOut=!c.optOut;renderCampanhas();
+  try{await db.collection("clients").doc(clientId).update({optOut:c.optOut});showToast(c.optOut?"Marcado: não quer receber mensagens.":"Cliente voltou a receber mensagens.");}
+  catch(e){showToast("Erro: "+e.message,"err");}
+}
+function buildCampanhaForm(id){
+  const cp=id?allCampanhas.find(x=>x.id===id):null;
+  const listas=[...new Set(allClients.flatMap(c=>c.listas||[]))].sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true}));
+  const tplOpts=allTemplates.map(t=>`<option value="${t.id}"${cp?.templateId===t.id?" selected":""}>${esc(t.titulo)}</option>`).join("");
+  return`
+    <div class="form-group"><label class="form-label">Nome da campanha *</label><input id="f-cp-nome" value="${esc(cp?.nome||"")}" placeholder="Ex: Natal 2026"/></div>
+    <div class="form-group"><label class="form-label">Modelo de mensagem *</label><select id="f-cp-tpl">${tplOpts}</select>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Crie ou edite os modelos na aba Mensagens. Variáveis: [Nome] [Empresa] [Confeitaria]</div></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Lista</label><select id="f-cp-lista" onchange="campPreviewCount()"><option value="">Todas</option>${listas.map(l=>`<option${cp?.lista===l?" selected":""}>${esc(l)}</option>`).join("")}</select></div>
+      <div class="form-group"><label class="form-label">Empresa</label><select id="f-cp-emp" onchange="campPreviewCount()"><option value="">Todas</option>${allEmpresas.map(e=>`<option value="${e.id}"${cp?.empresaId===e.id?" selected":""}>${esc(e.nome)}</option>`).join("")}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Etapa do funil</label><select id="f-cp-pipe" onchange="campPreviewCount()"><option value="">Todas</option>${PIPELINE_CLI.map(p=>`<option${cp?.pipeline===p?" selected":""}>${p}</option>`).join("")}</select></div>
+      <div class="form-group"><label class="form-label">Meta por dia</label><input id="f-cp-meta" type="number" min="1" value="${cp?.metaDiaria||200}"/></div>
+    </div>
+    <div id="f-cp-count" class="info-box"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="btn-primary" onclick="saveCampanha()">Salvar</button></div>`;
+}
+function campFormValues(){return{lista:v("f-cp-lista"),empresaId:v("f-cp-emp"),pipeline:v("f-cp-pipe")};}
+function campPreviewCount(){
+  const el=document.getElementById("f-cp-count");if(!el)return;
+  const pub=campPublico(campFormValues());
+  const ok=pub.filter(c=>!c.optOut&&telValido(c.telefone)).length;
+  el.textContent=`Público: ${pub.length} cliente(s), ${ok} com WhatsApp válido e que aceitam mensagens.`;
+}
+async function saveCampanha(){
+  const nome=v("f-cp-nome"),templateId=v("f-cp-tpl");
+  if(!nome||!templateId)return alert("Preencha o nome e escolha um modelo de mensagem.");
+  const obj={nome,templateId,...campFormValues(),metaDiaria:parseInt(v("f-cp-meta"))||200};
+  try{
+    if(editingId)await db.collection("campanhas").doc(editingId).update(obj);
+    else{const ref=await db.collection("campanhas").add({...obj,criadoEm:new Date().toISOString(),enviados:{},pulados:{}});campAtual=ref.id;}
+    closeModal();showToast("Campanha salva!");renderCampanhas();
+  }catch(e){showToast("Erro ao salvar a campanha: "+e.message+(String(e.message).toLowerCase().includes("permission")?" — libere a coleção 'campanhas' nas regras do Firestore.":""),"err");}
+}
+document.addEventListener("keydown",ev=>{
+  if(ev.key!=="Enter"||!campAtual)return;
+  if(!document.getElementById("page-campanhas")?.classList.contains("active"))return;
+  if(document.getElementById("modal")?.style.display==="flex")return;
+  const tag=(ev.target&&ev.target.tagName||"").toLowerCase();
+  if(["input","select","textarea","button","a"].includes(tag))return;
+  const cp=allCampanhas.find(x=>x.id===campAtual);if(!cp)return;
+  const p=campProximo(cp);
+  if(p){ev.preventDefault();campEnviar(cp.id,p.id);}
+});
+
+/* Funções que faltam nesta versão do arquivo (Pedidos, Agenda, Relatórios...).
+   Sem elas, o erro interrompia outras partes do sistema (ex.: "Próximas datas" do Painel).
+   Enquanto os módulos não forem restaurados, elas só avisam em vez de quebrar. */
+["renderPedidos","renderAgenda","renderRelatorios"].forEach(fn=>{
+  if(typeof window[fn]!=="function")window[fn]=function(){console.warn("Módulo ausente nesta versão: "+fn);};
+});
+["verHistoricoCliente","buildPedidoForm","buildExposicaoForm"].forEach(fn=>{
+  if(typeof window[fn]!=="function")window[fn]=function(){showToast("Este módulo está faltando nesta versão do ERP.","err");return"";};
+});
+
 /* ================================================================
    VERIFICAR DUPLICATAS
 ================================================================ */
